@@ -1,0 +1,1102 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#10151c">
+<title>Королевства — Война за земли</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{
+ margin:0;width:100%;height:100%;overflow:hidden;
+ background:#10151c;color:#eee;font-family:Arial,sans-serif;
+ touch-action:pan-x pan-y;
+}
+body{display:flex;justify-content:center}
+button,input{font:inherit}
+button{cursor:pointer;touch-action:manipulation}
+#app{
+ width:100%;max-width:520px;height:100dvh;
+ display:flex;flex-direction:column;overflow:hidden;
+ background:linear-gradient(160deg,#202a32,#10151c);
+ padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom);
+}
+header{text-align:center;padding:9px 0 5px;flex-shrink:0}
+h1{font-size:21px;margin:0;color:#e8c879;letter-spacing:1px}
+.subtitle{font-size:10px;color:#a6aeb5;margin-top:4px}
+.panel{
+ background:#222d35;border:1px solid #46515a;
+ border-radius:12px;padding:9px;margin:5px 0;
+}
+#menu{margin:auto 0}
+#menu h2{text-align:center;color:#e9c879}
+#menu p{text-align:center;color:#b9c1c6;font-size:13px}
+.action{
+ width:100%;border:1px solid #8e7443;border-radius:10px;
+ background:linear-gradient(#8b713d,#5c4728);
+ color:white;padding:13px;margin:5px 0;font-weight:bold;
+}
+.action:disabled{opacity:.4}
+.secondary{background:#34434c;border-color:#53636b}
+input{
+ width:100%;padding:12px;background:#101920;
+ border:1px solid #58636a;color:white;border-radius:8px;
+ margin:6px 0;outline:none;
+}
+#game{display:none;min-height:0;flex:1;flex-direction:column}
+#topbar{
+ display:grid;grid-template-columns:1fr 1fr;gap:6px;
+ flex-shrink:0;
+}
+.stat{font-size:12px;line-height:1.6}
+.stat strong{font-size:15px;color:#f0d58e}
+#connection{text-align:center;font-size:11px;color:#b7c1c8}
+#turn{text-align:center;font-weight:bold;color:#f2d18a;font-size:13px}
+#mapWrap{
+ flex:1;min-height:0;display:flex;align-items:center;
+ justify-content:center;padding:4px 0;
+}
+#board{
+ display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
+ gap:3px;width:min(100%,calc(100dvh - 360px));
+ aspect-ratio:1/1;max-height:100%;
+}
+.cell{
+ position:relative;min-width:0;min-height:0;
+ border:1px solid #53634e;border-radius:6px;
+ background:#506c43;display:flex;align-items:center;
+ justify-content:center;flex-direction:column;
+ font-size:clamp(17px,5.5vw,25px);overflow:hidden;
+}
+.cell.forest{background:#294b39}
+.cell.mine{background:#75602c}
+.cell.enemy{border-color:#b44d4d}
+.cell.own{border-color:#d6c078}
+.cell.selected{outline:3px solid #fff;z-index:2}
+.cell.available{box-shadow:inset 0 0 0 3px #8fe38b}
+.cell.attack{box-shadow:inset 0 0 0 3px #fa7777}
+.cell .hp{
+ position:absolute;bottom:1px;right:2px;
+ font-size:9px;background:#10151cbb;padding:1px 3px;
+ border-radius:3px;color:white;
+}
+.cell .flag{
+ position:absolute;top:1px;left:2px;font-size:9px;
+}
+#bottom{
+ flex-shrink:0;padding-bottom:4px;
+}
+#selection{font-size:12px;min-height:30px;color:#d6dce0}
+#buildings{
+ display:grid;grid-template-columns:repeat(4,1fr);gap:5px;
+}
+.buy{
+ border:1px solid #58666d;border-radius:9px;
+ padding:7px 2px;background:#293740;color:white;
+ font-size:11px;min-width:0;line-height:1.5;
+}
+.buy b{font-size:19px;display:block}
+.buy:disabled{opacity:.35}
+#bottomActions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#endTurn{background:linear-gradient(#a77a31,#755020);font-size:14px}
+#log{
+ height:43px;overflow:auto;font-size:10px;color:#b8c2c8;
+ line-height:1.4;margin-top:4px;
+}
+#copyRow{display:flex;gap:6px}
+#copyRow input{flex:1;min-width:0}
+.small{font-size:11px;color:#aeb9c1}
+#modal{
+ display:none;position:fixed;inset:0;background:#000b;
+ align-items:center;justify-content:center;padding:20px;z-index:5;
+}
+#modalBox{
+ background:#27343c;border:1px solid #d0ad63;
+ padding:22px;border-radius:15px;text-align:center;width:100%;max-width:340px;
+}
+#modalBox h2{color:#f2d18a}
+@media(max-height:700px){
+ header{padding:4px 0}
+ h1{font-size:18px}
+ .panel{padding:6px;margin:3px 0}
+ #board{width:min(100%,calc(100dvh - 310px))}
+ .buy{padding:4px 1px}
+ #log{height:30px}
+}
+</style>
+</head>
+
+<body>
+<div id="app">
+
+<header>
+<h1>⚔ КОРОЛЕВСТВА ⚔</h1>
+<div class="subtitle">ВОЙНА ЗА ДРЕВНИЕ ЗЕМЛИ</div>
+</header>
+
+<div id="menu" class="panel">
+<h2>🏰 Начало войны</h2>
+<p>Две фракции. Одно древнее королевство. Только один победитель.</p>
+
+<button class="action" onclick="createRoom()">👑 Создать королевство</button>
+
+<div id="roomInfo" style="display:none">
+<p>Твой ID комнаты:</p>
+<div id="copyRow">
+<input id="roomId" readonly>
+<button class="action" style="width:90px" onclick="copyRoom()">📋 Копировать</button>
+</div>
+<p class="small">Отправь ID второму игроку.</p>
+</div>
+
+<hr style="border-color:#46515a">
+
+<input id="joinId" placeholder="Вставь ID комнаты">
+<button class="action secondary" onclick="joinRoom()">⚔ Войти в королевство</button>
+
+<p id="menuStatus">Ожидание подключения</p>
+</div>
+
+<div id="game">
+
+<div id="topbar">
+<div class="panel stat">
+☀️ <strong>Светлый Орден</strong><br>
+🪙 <span id="gold0">0</span> золота<br>
+🔮 <span id="mana0">0</span> маны<br>
+🗺️ <span id="territory0">0%</span> земли
+</div>
+<div class="panel stat">
+🌑 <strong>Тёмный Ковен</strong><br>
+🪙 <span id="gold1">0</span> золота<br>
+🔮 <span id="mana1">0</span> маны<br>
+🗺️ <span id="territory1">0%</span> земли
+</div>
+</div>
+
+<div class="panel">
+<div id="connection">🔴 Нет соединения</div>
+<div id="turn">Ожидание игры</div>
+</div>
+
+<div id="mapWrap">
+<div id="board"></div>
+</div>
+
+<div id="bottom">
+<div class="panel">
+<div id="selection">Выбери свою клетку на карте.</div>
+</div>
+
+<div id="buildings">
+<button class="buy" id="militia" onclick="recruit('militia')">
+<b>🛡️</b>Ополченец<br>8 🪙
+</button>
+<button class="buy" id="knight" onclick="recruit('knight')">
+<b>⚔️</b>Рыцарь<br>18 🪙
+</button>
+<button class="buy" id="mage" onclick="recruit('mage')">
+<b>🧙</b>Маг<br>14 🪙 4 🔮
+</button>
+<button class="buy" id="tower" onclick="recruit('tower')">
+<b>🗼</b>Башня<br>15 🪙 3 🔮
+</button>
+</div>
+
+<div id="bottomActions" style="margin-top:6px">
+<button class="action secondary" onclick="cancelSelection()">↩ Сбросить выбор</button>
+<button class="action" id="endTurn" onclick="endTurn()">Завершить ход ➜</button>
+</div>
+
+<div id="log" class="panel">📜 Летопись королевства. Война начинается...</div>
+</div>
+</div>
+
+<div id="modal">
+<div id="modalBox">
+<h2 id="winnerTitle">🏆 Победа!</h2>
+<p id="winnerText"></p>
+<button class="action" onclick="location.reload()">Новая игра</button>
+</div>
+</div>
+
+</div>
+
+<script>
+"use strict";
+
+// ========================================
+// НАСТРОЙКИ ИГРЫ
+// ========================================
+
+const SIZE = 7;
+
+const FACTIONS = [
+ {name:"Светлый Орден",icon:"☀️",color:"#e5c46e"},
+ {name:"Тёмный Ковен",icon:"🌑",color:"#b879d7"}
+];
+
+const TYPES = {
+ militia:{name:"Ополченец",icon:"🛡️",cost:8,mana:0,hp:3,damage:1,range:1},
+ knight:{name:"Рыцарь",icon:"⚔️",cost:18,mana:0,hp:6,damage:3,range:1},
+ mage:{name:"Маг",icon:"🧙",cost:14,mana:4,hp:3,damage:2,range:2},
+ tower:{name:"Сторожевая башня",icon:"🗼",cost:15,mana:3,hp:7,damage:1,range:1}
+};
+
+let peer=null;
+let connection=null;
+let role=null;
+let player=null;
+let game=null;
+let selected=null;
+let roomCreated=false;
+let connected=false;
+let logLines=[];
+
+// ========================================
+// СОЗДАНИЕ КАРТЫ
+// ========================================
+
+function createInitialGame(){
+ const board=[];
+
+ for(let y=0;y<SIZE;y++){
+  for(let x=0;x<SIZE;x++){
+   let r=Math.random();
+   let terrain=r<0.17?"mine":r<0.43?"forest":"plain";
+
+   board.push({
+    x,y,terrain,owner:null,
+    unit:null,tower:null,
+    citadel:null
+   });
+  }
+ }
+
+ // Цитадели в противоположных углах
+ const a=board[0];
+ const b=board[48];
+
+ a.owner=0;
+ a.citadel={hp:15,maxHp:15};
+
+ b.owner=1;
+ b.citadel={hp:15,maxHp:15};
+
+ // Начальные войска
+ a.unit={type:"militia",owner:0,hp:3,moved:false};
+ b.unit={type:"militia",owner:1,hp:3,moved:false};
+
+ return {
+  board,
+  players:[
+   {gold:30,mana:8,streak:0},
+   {gold:30,mana:8,streak:0}
+  ],
+  turn:0,
+  round:1,
+  winner:null,
+  lastAction:"Игра началась!"
+ };
+}
+
+// ========================================
+// СОЕДИНЕНИЕ P2P
+// ========================================
+
+function createRoom(){
+ if(!window.Peer){
+  alert("Не удалось загрузить PeerJS. Проверь интернет.");
+  return;
+ }
+
+ if(peer)peer.destroy();
+
+ role="host";
+ player=0;
+ roomCreated=true;
+
+ setStatus("Создаём комнату...");
+
+ peer=new Peer();
+
+ peer.on("open",id=>{
+  document.getElementById("roomId").value=id;
+  document.getElementById("roomInfo").style.display="block";
+  setStatus("🟢 Комната создана. Ждём второго игрока.");
+ });
+
+ peer.on("connection",conn=>{
+  if(connection){
+   conn.close();
+   return;
+  }
+  connection=conn;
+  setupConnection();
+ });
+
+ peer.on("error",err=>{
+  setStatus("Ошибка: "+err.message);
+ });
+}
+
+function joinRoom(){
+ const id=document.getElementById("joinId").value.trim();
+
+ if(!id){
+  alert("Введи ID комнаты!");
+  return;
+ }
+
+ if(!window.Peer){
+  alert("PeerJS не загружен. Проверь интернет.");
+  return;
+ }
+
+ if(peer)peer.destroy();
+
+ role="guest";
+ player=1;
+
+ setStatus("Подключаемся...");
+
+ peer=new Peer();
+
+ peer.on("open",()=>{
+  connection=peer.connect(id,{reliable:true,serialization:"json"});
+  setupConnection();
+ });
+
+ peer.on("error",err=>{
+  setStatus("Ошибка подключения: "+err.message);
+ });
+}
+
+function setupConnection(){
+ connection.on("open",()=>{
+  connected=true;
+
+  document.getElementById("connection").textContent=
+   "🟢 Игроки соединены";
+
+  if(role==="host"){
+   if(!game)game=createInitialGame();
+   send({
+    type:"START",
+    state:game
+   });
+   showGame();
+  }else{
+   send({type:"HELLO"});
+  }
+ });
+
+ connection.on("data",message=>{
+  receive(message);
+ });
+
+ connection.on("close",()=>{
+  connected=false;
+  document.getElementById("connection").textContent=
+   "🔴 Соединение потеряно";
+ });
+
+ connection.on("error",err=>{
+  setStatus("Ошибка связи: "+err.message);
+ });
+}
+
+function send(message){
+ if(connection&&connection.open){
+  connection.send(message);
+ }
+}
+
+function receive(message){
+ if(!message||typeof message!=="object")return;
+
+ if(role==="host"){
+  if(message.type==="HELLO"){
+   if(game)send({type:"START",state:game});
+   showGame();
+   return;
+  }
+
+  if(message.type==="ACTION"){
+   if(!game||game.winner)return;
+   if(message.action.player!==1)return;
+
+   applyAction(message.action);
+  }
+ }else{
+  if(message.type==="START"){
+   game=message.state;
+   showGame();
+  }
+
+  if(message.type==="STATE"){
+   game=message.state;
+   selected=null;
+   render();
+  }
+ }
+}
+
+function copyRoom(){
+ const value=document.getElementById("roomId").value;
+
+ if(navigator.clipboard){
+  navigator.clipboard.writeText(value)
+   .then(()=>setStatus("ID скопирован!"))
+   .catch(()=>fallbackCopy(value));
+ }else fallbackCopy(value);
+}
+
+function fallbackCopy(value){
+ const el=document.getElementById("roomId");
+ el.select();
+ document.execCommand("copy");
+ setStatus("ID скопирован!");
+}
+
+function setStatus(message){
+ document.getElementById("menuStatus").textContent=message;
+}
+
+// ========================================
+// ЗАПУСК
+// ========================================
+
+function showGame(){
+ document.getElementById("menu").style.display="none";
+ document.getElementById("game").style.display="flex";
+ render();
+}
+
+// ========================================
+// ИГРОВЫЕ ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+// ========================================
+
+function cellAt(x,y){
+ if(x<0||y<0||x>=SIZE||y>=SIZE)return null;
+ return game.board[y*SIZE+x];
+}
+
+function distance(a,b){
+ return Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+}
+
+function territory(owner){
+ return game.board.filter(c=>c.owner===owner).length;
+}
+
+function percent(owner){
+ return Math.round(territory(owner)/49*100);
+}
+
+function addLog(text){
+ logLines.unshift(text);
+ logLines=logLines.slice(0,12);
+ document.getElementById("log").innerHTML=
+  logLines.map(x=>"• "+escapeHTML(x)).join("<br>");
+}
+
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function myTurn(){
+ return game&&game.turn===player&&!game.winner;
+}
+
+// ========================================
+// ВЫБОР КЛЕТОК
+// ========================================
+
+function selectCell(index){
+ if(!game||game.winner)return;
+
+ const c=game.board[index];
+
+ if(!myTurn()){
+  document.getElementById("selection").textContent=
+   "⏳ Сейчас ходит противник.";
+  return;
+ }
+
+ if(c.owner===player&&c.unit){
+  if(c.unit.moved){
+   document.getElementById("selection").textContent=
+    "Этот отряд уже действовал в этом раунде.";
+  }else{
+   selected=index;
+   describeSelection(c);
+  }
+ }else if(selected!==null){
+  const source=game.board[selected];
+  if(source.unit&&source.unit.owner===player){
+   performMove(selected,index);
+  }
+ }else if(c.owner===player){
+  selected=index;
+  describeSelection(c);
+ }else{
+  document.getElementById("selection").textContent=
+   "Выбери свой отряд или свою территорию.";
+ }
+
+ render();
+}
+
+function describeSelection(c){
+ let text="📍 ";
+ if(c.unit){
+  text+=TYPES[c.unit.type].name+" — здоровье "+c.unit.hp;
+ }else if(c.citadel){
+  text+="Твоя Цитадель";
+ }else{
+  text+="Твоя территория. Можно нанимать войска.";
+ }
+ if(c.tower)text+=" | 🗼 Башня";
+ document.getElementById("selection").textContent=text;
+}
+
+function cancelSelection(){
+ selected=null;
+ document.getElementById("selection").textContent=
+  "Выбор сброшен. Выбери свою клетку.";
+ render();
+}
+
+// ========================================
+// НАЙМ ВОЙСК И СТРОИТЕЛЬСТВО
+// ========================================
+
+function recruit(type){
+ if(!myTurn())return;
+ if(selected===null){
+  alert("Сначала выбери свою клетку!");
+  return;
+ }
+
+ const c=game.board[selected];
+ const t=TYPES[type];
+
+ if(c.owner!==player){
+  alert("Строить можно только на своей территории.");
+  return;
+ }
+
+ if(c.citadel||c.unit||c.tower){
+  alert("Эта клетка занята!");
+  return;
+ }
+
+ if(game.players[player].gold<t.cost||
+    game.players[player].mana<t.mana){
+  alert("Недостаточно ресурсов!");
+  return;
+ }
+
+ if(type==="tower"){
+  submitAction({
+   kind:"tower",index:selected
+  });
+ }else{
+  submitAction({
+   kind:"recruit",index:selected,unitType:type
+  });
+ }
+}
+
+// ========================================
+// ДВИЖЕНИЕ И БОЙ
+// ========================================
+
+function performMove(from,to){
+ const a=game.board[from];
+ const b=game.board[to];
+ const type=a.unit.type;
+ const info=TYPES[type];
+ const d=distance(a,b);
+
+ if(d>info.range){
+  document.getElementById("selection").textContent=
+   "❌ Цель слишком далеко!";
+  return;
+ }
+
+ if(a===b)return;
+
+ if(type!=="mage"&&d!==1){
+  document.getElementById("selection").textContent=
+   "❌ Ближний отряд может действовать только по соседней клетке.";
+  return;
+ }
+
+ if(b.unit&&b.unit.owner===player){
+  document.getElementById("selection").textContent=
+   "Там уже стоит твой отряд.";
+  return;
+ }
+
+ if(type==="mage"){
+  if(game.players[player].mana<2){
+   alert("Для магической атаки нужно 2 маны.");
+   return;
+  }
+  submitAction({
+   kind:"attack",from,to
+  });
+  return;
+ }
+
+ submitAction({
+  kind:"move",from,to
+ });
+}
+
+// ========================================
+// ПЕРЕДАЧА ДЕЙСТВИЙ
+// ========================================
+
+function submitAction(action){
+ action.player=player;
+
+ if(role==="host"){
+  applyAction(action);
+ }else if(connected){
+  send({type:"ACTION",action});
+  document.getElementById("selection").textContent=
+   "⏳ Действие отправлено королевству...";
+ }else{
+  alert("Нет соединения!");
+ }
+}
+
+// ========================================
+// ОБРАБОТКА ДЕЙСТВИЙ НА ХОСТЕ
+// ========================================
+
+function applyAction(a){
+ if(!game||game.winner)return;
+ if(a.player!==game.turn)return;
+
+ const p=game.players[a.player];
+ let message="";
+
+ if(a.kind==="recruit"){
+  const c=game.board[a.index];
+  const t=TYPES[a.unitType];
+
+  if(!c||!t||a.unitType==="tower")return;
+  if(c.owner!==a.player||c.unit||c.tower||c.citadel)return;
+  if(p.gold<t.cost||p.mana<t.mana)return;
+
+  p.gold-=t.cost;
+  p.mana-=t.mana;
+
+  c.unit={
+   type:a.unitType,owner:a.player,
+   hp:t.hp,moved:false
+  };
+
+  message=FACTIONS[a.player].name+
+   " нанимает: "+t.name;
+ }
+
+ if(a.kind==="tower"){
+  const c=game.board[a.index];
+  const t=TYPES.tower;
+
+  if(!c||c.owner!==a.player||c.unit||c.tower||c.citadel)return;
+  if(p.gold<t.cost||p.mana<t.mana)return;
+
+  p.gold-=t.cost;
+  p.mana-=t.mana;
+
+  c.tower={owner:a.player,hp:t.hp};
+
+  message="Построена сторожевая башня.";
+ }
+
+ if(a.kind==="move"){
+  const from=game.board[a.from];
+  const to=game.board[a.to];
+
+  if(!from||!to||!from.unit)return;
+  if(from.unit.owner!==a.player||from.unit.moved)return;
+  if(distance(from,to)!==1)return;
+
+  if(to.unit&&to.unit.owner===a.player)return;
+
+  const attacker=from.unit;
+  const damage=TYPES[attacker.type].damage;
+
+  if(to.citadel&&to.citadel.hp>0){
+   if(to.citadel.owner===a.player)return;
+
+   to.citadel.hp-=damage;
+   attacker.moved=true;
+
+   message="⚔ Атака Цитадели! Осталось здоровья: "+
+    Math.max(0,to.citadel.hp);
+
+   if(to.citadel.hp<=0){
+    game.winner=a.player;
+    message="💥 Вражеская Цитадель разрушена!";
+   }
+  }else if(to.unit){
+   if(to.unit.owner===a.player)return;
+
+   to.unit.hp-=damage;
+   attacker.moved=true;
+
+   message="⚔ Бой! Нанесено "+damage+" урона.";
+
+   if(to.unit.hp<=0){
+    to.unit=null;
+    to.owner=a.player;
+    from.unit=null;
+    to.unit=attacker;
+    to.unit.moved=true;
+    message+=" Вражеский отряд уничтожен!";
+   }
+  }else{
+   if(to.tower&&to.tower.owner!==a.player){
+    to.tower.hp-=damage;
+    attacker.moved=true;
+    message="Атака сторожевой башни!";
+
+    if(to.tower.hp<=0){
+     to.tower=null;
+     message+=" Башня разрушена!";
+    }
+   }else{
+    from.unit=null;
+    to.unit=attacker;
+    to.owner=a.player;
+    to.unit.moved=true;
+    message="Захвачена новая территория!";
+   }
+  }
+ }
+
+ if(a.kind==="attack"){
+  const from=game.board[a.from];
+  const to=game.board[a.to];
+
+  if(!from||!to||!from.unit)return;
+  if(from.unit.owner!==a.player||
+     from.unit.type!=="mage"||from.unit.moved)return;
+  if(distance(from,to)>2||distance(from,to)===0)return;
+  if(p.mana<2)return;
+
+  p.mana-=2;
+  from.unit.moved=true;
+
+  if(to.citadel&&to.citadel.owner!==a.player){
+   to.citadel.hp-=2;
+   message="🔮 Маг атакует Цитадель!";
+   if(to.citadel.hp<=0){
+    game.winner=a.player;
+    message="💥 Цитадель уничтожена магией!";
+   }
+  }else if(to.unit&&to.unit.owner!==a.player){
+   to.unit.hp-=2;
+   message="🔮 Маг наносит 2 урона.";
+   if(to.unit.hp<=0){
+    to.unit=null;
+    to.owner=a.player;
+    message+=" Вражеский отряд уничтожен!";
+   }
+  }else if(to.tower&&to.tower.owner!==a.player){
+   to.tower.hp-=2;
+   message="🔮 Маг атакует башню.";
+   if(to.tower.hp<=0)to.tower=null;
+  }else{
+   message="Магическая атака не нашла цели.";
+  }
+ }
+
+ if(!message)return;
+
+ game.lastAction=message;
+ addLog(message);
+
+ if(!game.winner)checkWinner();
+
+ selected=null;
+ broadcastState();
+ render();
+}
+
+// ========================================
+// ЗАВЕРШЕНИЕ ХОДА И ЭКОНОМИКА
+// ========================================
+
+function endTurn(){
+ if(!myTurn())return;
+
+ submitAction({kind:"end"});
+}
+
+function nextTurn(){
+ const old=game.turn;
+ game.turn=1-game.turn;
+
+ if(game.turn===0){
+  game.round++;
+
+  // Проверка контроля после полного круга
+  for(let i=0;i<2;i++){
+   if(percent(i)>65){
+    game.players[i].streak++;
+   }else{
+    game.players[i].streak=0;
+   }
+
+   if(game.players[i].streak>=2){
+    game.winner=i;
+   }
+  }
+ }
+
+ // Доход нового игрока
+ const owner=game.turn;
+ const cells=game.board.filter(c=>c.owner===owner);
+
+ const mines=cells.filter(c=>c.terrain==="mine").length;
+ const income=8+cells.length+mines*4;
+ const manaIncome=3+Math.floor(cells.length/10);
+
+ game.players[owner].gold+=income;
+ game.players[owner].mana+=manaIncome;
+
+ // Восстановление действий отрядов
+ game.board.forEach(c=>{
+  if(c.unit&&c.unit.owner===owner){
+   c.unit.moved=false;
+  }
+ });
+
+ // Башни атакуют соседних врагов
+ game.board.forEach(c=>{
+  if(c.tower&&c.tower.owner===owner){
+   game.board.forEach(target=>{
+    if(target.unit&&target.unit.owner!==owner&&
+       distance(c,target)<=1){
+     target.unit.hp-=1;
+     addLog("🗼 Башня наносит врагу 1 урон.");
+     if(target.unit.hp<=0){
+      target.unit=null;
+      target.owner=owner;
+      addLog("Башня уничтожила вражеский отряд!");
+     }
+    }
+   });
+  }
+ });
+
+ checkWinner();
+ addLog("Доход: +"+income+" золота, +"+manaIncome+" маны.");
+}
+
+// Обработка завершения хода
+const originalApplyAction=applyAction;
+
+applyAction=function(a){
+ if(a.kind==="end"){
+  if(!game||game.winner||a.player!==game.turn)return;
+
+  nextTurn();
+  selected=null;
+  broadcastState();
+  render();
+  return;
+ }
+
+ originalApplyAction(a);
+};
+
+// ========================================
+// ПОБЕДА
+// ========================================
+
+function checkWinner(){
+ if(game.winner!==null)return;
+
+ for(let i=0;i<2;i++){
+  const enemy=1-i;
+  const citadel=game.board.find(c=>
+   c.citadel&&c.citadel.owner===enemy
+  );
+
+  if(citadel&&citadel.citadel.hp<=0){
+   game.winner=i;
+  }
+ }
+
+ if(game.winner!==null){
+  const winner=game.winner;
+  document.getElementById("winnerTitle").textContent=
+   "🏆 "+FACTIONS[winner].name+" победил!";
+  document.getElementById("winnerText").textContent=
+   "Древнее королевство покорено!";
+  document.getElementById("modal").style.display="flex";
+ }
+}
+
+// ========================================
+// СИНХРОНИЗАЦИЯ
+// ========================================
+
+function broadcastState(){
+ if(role==="host"){
+  send({
+   type:"STATE",
+   state:game
+  });
+ }
+}
+
+// ========================================
+// ПОДСВЕТКА ДОСТУПНЫХ КЛЕТОК
+// ========================================
+
+function cellClass(c){
+ let classes=["cell"];
+
+ if(c.terrain==="forest")classes.push("forest");
+ if(c.terrain==="mine")classes.push("mine");
+ if(c.owner===player)classes.push("own");
+ if(c.owner!==null&&c.owner!==player)classes.push("enemy");
+
+ if(selected!==null){
+  const s=game.board[selected];
+  if(c===s)classes.push("selected");
+
+  if(s.unit&&s.unit.owner===player&&
+     distance(s,c)<=TYPES[s.unit.type].range&&
+     c!==s&&myTurn()){
+
+   if(c.unit&&c.unit.owner===player){
+    // Нельзя атаковать свои войска
+   }else if(c.owner!==player||c.unit||
+            c.tower||c.citadel){
+    classes.push("attack");
+   }else{
+    classes.push("available");
+   }
+  }
+ }
+ return classes.join(" ");
+}
+
+// ========================================
+// ОТРИСОВКА
+// ========================================
+
+function render(){
+ if(!game)return;
+
+ for(let i=0;i<2;i++){
+  document.getElementById("gold"+i).textContent=
+   game.players[i].gold;
+  document.getElementById("mana"+i).textContent=
+   game.players[i].mana;
+  document.getElementById("territory"+i).textContent=
+   percent(i)+"%";
+ }
+
+ const turnText=game.winner!==null?
+  "ИГРА ОКОНЧЕНА":
+  (myTurn()?"⚔ ТВОЙ ХОД":"⏳ ХОД ПРОТИВНИКА");
+
+ document.getElementById("turn").textContent=
+  turnText+" | Раунд "+game.round;
+
+ const board=document.getElementById("board");
+ board.innerHTML="";
+
+ game.board.forEach((c,i)=>{
+  const div=document.createElement("button");
+  div.className=cellClass(c);
+
+  let icon=c.terrain==="forest"?"🌲":
+   c.terrain==="mine"?"⛏️":"🌾";
+
+  if(c.citadel){
+   icon="🏰";
+  }else if(c.unit){
+   icon=TYPES[c.unit.type].icon;
+  }else if(c.tower){
+   icon="🗼";
+  }
+
+  if(c.owner!==null){
+   const flag=c.owner===0?"☀️":"🌑";
+   const flagEl=document.createElement("span");
+   flagEl.className="flag";
+   flagEl.textContent=flag;
+   div.appendChild(flagEl);
+  }
+
+  const iconEl=document.createElement("span");
+  iconEl.textContent=icon;
+  div.appendChild(iconEl);
+
+  if(c.unit){
+   const hp=document.createElement("span");
+   hp.className="hp";
+   hp.textContent="❤"+c.unit.hp;
+   div.appendChild(hp);
+  }else if(c.citadel){
+   const hp=document.createElement("span");
+   hp.className="hp";
+   hp.textContent="❤"+Math.max(0,c.citadel.hp);
+   div.appendChild(hp);
+  }
+
+  div.addEventListener("click",()=>selectCell(i));
+  board.appendChild(div);
+ });
+
+ const gold=game.players[player].gold;
+ const mana=game.players[player].mana;
+
+ document.getElementById("militia").disabled=
+  !myTurn()||gold<8;
+ document.getElementById("knight").disabled=
+  !myTurn()||gold<18;
+ document.getElementById("mage").disabled=
+  !myTurn()||gold<14||mana<4;
+ document.getElementById("tower").disabled=
+  !myTurn()||gold<15||mana<3;
+
+ document.getElementById("endTurn").disabled=
+  !myTurn()||!!game.winner;
+}
+
+// ========================================
+// ЗАЩИТА ОТ СЛУЧАЙНОГО МАСШТАБИРОВАНИЯ
+// ========================================
+
+document.addEventListener("gesturestart",e=>e.preventDefault());
+document.addEventListener("gesturechange",e=>e.preventDefault());
+document.addEventListener("gestureend",e=>e.preventDefault());
+
+document.addEventListener("touchmove",e=>{
+ if(e.target.closest("#log"))return;
+ if(e.touches.length>1)e.preventDefault();
+},{passive:false});
+
+</script>
+</body>
+</html>
